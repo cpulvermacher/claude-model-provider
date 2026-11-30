@@ -1,9 +1,8 @@
 import type { Anthropic } from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-
+import type { Effort } from './effort';
 import { ChatModelProvider } from './provider';
-import type { ReasoningCapabilities } from './reasoning';
 
 const model: vscode.LanguageModelChatInformation = {
     id: 'claude-test-1-0',
@@ -48,17 +47,10 @@ function createProvider(message: Partial<Anthropic.Message>, texts: string[]) {
     const anthropic = {
         messages: { stream: streamFn },
     } as unknown as Anthropic;
-    const reasoningCapabilities = new Map<string, ReasoningCapabilities>([
-        [
-            model.id,
-            { adaptiveThinking: true, effortLevels: ['low', 'medium', 'high'] },
-        ],
+    const effortLevels = new Map<string, Effort[]>([
+        [model.id, ['low', 'medium', 'high']],
     ]);
-    const provider = new ChatModelProvider(
-        anthropic,
-        [model],
-        reasoningCapabilities
-    );
+    const provider = new ChatModelProvider(anthropic, [model], effortLevels);
     return Object.assign(provider, { streamFn });
 }
 
@@ -92,7 +84,7 @@ describe('provideLanguageModelChatResponse', () => {
         );
     });
 
-    it('sends no reasoning params with default settings', async () => {
+    it('sends no effort with default settings', async () => {
         const provider = createProvider(
             { stop_reason: 'end_turn', stop_details: null, content: [] },
             []
@@ -100,22 +92,20 @@ describe('provideLanguageModelChatResponse', () => {
         await respond(provider).response;
 
         const params = provider.streamFn.mock.calls[0][0];
-        expect(params).not.toHaveProperty('thinking');
         expect(params).not.toHaveProperty('output_config');
     });
 
-    it('applies thinking and effort from modelOptions', async () => {
+    it('applies effort from modelOptions', async () => {
         const provider = createProvider(
             { stop_reason: 'end_turn', stop_details: null, content: [] },
             []
         );
         await respond(provider, {
-            modelOptions: { thinking: 'adaptive', effort: 'max' },
+            modelOptions: { effort: 'max' },
         } as unknown as vscode.ProvideLanguageModelChatResponseOptions)
             .response;
 
         expect(provider.streamFn.mock.calls[0][0]).toMatchObject({
-            thinking: { type: 'adaptive' },
             output_config: { effort: 'high' },
         });
     });

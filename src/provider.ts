@@ -9,13 +9,11 @@ import {
     type ThinkingBlockParam,
 } from './content';
 import {
-    createReasoningParams,
+    createEffortParams,
     type Effort,
-    getReasoningCapabilities,
-    type ReasoningCapabilities,
-    resolveReasoningSettings,
-    type ThinkingMode,
-} from './reasoning';
+    getEffortLevels,
+    resolveEffort,
+} from './effort';
 import { getApiKey, promptAndStoreApiKey, updateApiKey } from './secrets';
 import { countTokens } from './tokenCount';
 
@@ -46,16 +44,13 @@ export async function initializeProvider(context: vscode.ExtensionContext) {
         throw error;
     }
 
-    const reasoningCapabilities = new Map(
-        models.map((model) => [
-            model.id,
-            getReasoningCapabilities(model.capabilities),
-        ])
+    const effortLevels = new Map(
+        models.map((model) => [model.id, getEffortLevels(model.capabilities)])
     );
     return new ChatModelProvider(
         anthropic,
         models.map(toChatInformation),
-        reasoningCapabilities
+        effortLevels
     );
 }
 
@@ -98,7 +93,7 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
     constructor(
         private anthropic: Anthropic,
         private availableModels: vscode.LanguageModelChatInformation[] = [],
-        private reasoningCapabilities = new Map<string, ReasoningCapabilities>()
+        private effortLevels = new Map<string, Effort[]>()
     ) {}
 
     async provideLanguageModelChatInformation(
@@ -203,7 +198,7 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
     ): Anthropic.MessageCreateParamsStreaming {
         const tools = this.convertTools(options.tools);
         // TODO: newer 5.x models reject forced tool use; once 4.x is dropped,
-        // always send `auto` and remove the guard in createReasoningParams.
+        // always send `auto`.
         const forcedToolUse =
             !!tools &&
             options.toolMode === vscode.LanguageModelChatToolMode.Required;
@@ -211,29 +206,20 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
             'claude-model-provider'
         );
         const promptCaching = config.get<boolean>('promptCaching', true);
-        const reasoningSettings = resolveReasoningSettings(
-            {
-                // TODO: only matters for 4.x (5.x thinks by default); remove
-                // once 4.x is dropped.
-                thinking: config.get<ThinkingMode>('thinking', 'default'),
-                effort: config.get<Effort | 'default'>('effort', 'default'),
-            },
+        const effort = resolveEffort(
+            config.get<Effort | 'default'>('effort', 'default'),
             options.modelOptions
         );
-        const reasoningParams = createReasoningParams(
-            this.reasoningCapabilities.get(model.id) ?? {
-                adaptiveThinking: false,
-                effortLevels: [],
-            },
-            reasoningSettings,
-            forcedToolUse
+        const effortParams = createEffortParams(
+            this.effortLevels.get(model.id) ?? [],
+            effort
         );
         return {
             messages,
             stream: true,
             model: model.id,
             max_tokens: model.maxOutputTokens,
-            ...reasoningParams,
+            ...effortParams,
             // enable automatic caching of the request prefix at block level
             ...(promptCaching && {
                 cache_control: { type: 'ephemeral' },
