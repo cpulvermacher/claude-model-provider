@@ -1,12 +1,13 @@
 # Change Log
 
-## [0.6.4] (pre-release)
+## [0.6.5] (pre-release)
 - Update Anthropic API SDK to 1.23.0:
   - API errors now show a readable message instead of raw JSON.
   - Responses that stall for 5 minutes now fail with an error instead of hanging.
   - The API key is now sent in the `Authorization` header instead of `X-Api-Key`, which may matter if you use a proxy.
 - Fix error on Opus/Sonnet 5.5+ and Fable 5.1+ when an extension requires a tool call. Claude is now instructed to call a tool instead of being forced to, so a call is no longer guaranteed on any model.
 - Reduce bundle size.
+- Switch to trusted publishing.
 
 ## [0.6.3]
 Same as 0.6.2.
