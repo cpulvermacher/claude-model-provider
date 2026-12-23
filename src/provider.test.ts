@@ -27,6 +27,9 @@ const messages = [
     },
 ] as unknown as vscode.LanguageModelChatRequestMessage[];
 
+/** records the request params passed to `messages.stream()` */
+const streamSpy = vi.fn();
+
 /** a provider whose stream emits `texts` and then settles on `message` */
 function createProvider(message: Partial<Anthropic.Message>, texts: string[]) {
     const stream = {
@@ -42,17 +45,20 @@ function createProvider(message: Partial<Anthropic.Message>, texts: string[]) {
         abort: () => {},
     };
     const anthropic = {
-        messages: { stream: () => stream },
+        messages: { stream: streamSpy.mockReturnValue(stream) },
     } as unknown as Anthropic;
     return new ChatModelProvider(anthropic, [model]);
 }
 
-function respond(provider: ChatModelProvider) {
+function respond(
+    provider: ChatModelProvider,
+    options: Partial<vscode.ProvideLanguageModelChatResponseOptions> = {}
+) {
     const progress = { report: vi.fn() };
     const response = provider.provideLanguageModelChatResponse(
         model,
         messages,
-        {} as vscode.ProvideLanguageModelChatResponseOptions,
+        options as vscode.ProvideLanguageModelChatResponseOptions,
         progress,
         token
     );
@@ -128,5 +134,23 @@ describe('provideLanguageModelChatResponse', () => {
         expect(progress.report).toHaveBeenCalledWith(
             new vscode.LanguageModelTextPart('partial')
         );
+    });
+
+    it.each([
+        ['Required', expect.stringContaining('must call at least one')],
+        ['Auto', undefined],
+    ] as const)('never forces tool use in %s mode', async (mode, system) => {
+        const provider = createProvider(
+            { stop_reason: 'end_turn', stop_details: null, content: [] },
+            []
+        );
+        await respond(provider, {
+            toolMode: vscode.LanguageModelChatToolMode[mode],
+            tools: [{ name: 'search', description: 'Search', inputSchema: {} }],
+        }).response;
+
+        const params = streamSpy.mock.lastCall?.[0];
+        expect(params.tool_choice).toEqual({ type: 'auto' });
+        expect(params.system).toEqual(system);
     });
 });

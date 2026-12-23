@@ -5,6 +5,14 @@ import { convertDataPart } from './content';
 import { getApiKey, promptAndStoreApiKey, updateApiKey } from './secrets';
 import { countTokens } from './tokenCount';
 
+// Sent when VS Code requires the model to call a tool. The API has a setting
+// for this (`tool_choice: { type: 'any' }`), but newer models return an error
+// if we use it. We can't look up which models support it, so we tell the model
+// to call a tool in the system prompt instead.
+const TOOL_REQUIRED_INSTRUCTION =
+    'You must call at least one of the provided tools in your response. ' +
+    'Do not answer with text alone.';
+
 export async function initializeProvider(context: vscode.ExtensionContext) {
     let apiKey = await getApiKey(context);
     if (!apiKey) {
@@ -170,6 +178,9 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
         options: vscode.ProvideLanguageModelChatResponseOptions
     ): Anthropic.MessageCreateParamsStreaming {
         const tools = this.convertTools(options.tools);
+        const toolRequired =
+            tools !== undefined &&
+            options.toolMode === vscode.LanguageModelChatToolMode.Required;
         const promptCaching = vscode.workspace
             .getConfiguration('claude-model-provider')
             .get<boolean>('promptCaching', true);
@@ -184,12 +195,9 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
             }),
             ...(tools && {
                 tools,
-                tool_choice:
-                    options.toolMode ===
-                    vscode.LanguageModelChatToolMode.Required
-                        ? { type: 'any' }
-                        : { type: 'auto' },
+                tool_choice: { type: 'auto' },
             }),
+            ...(toolRequired && { system: TOOL_REQUIRED_INSTRUCTION }),
         };
     }
 
