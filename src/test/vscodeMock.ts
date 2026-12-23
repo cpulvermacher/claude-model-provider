@@ -1,5 +1,5 @@
 // The real `vscode` module only exists inside the extension host, so tests
-// resolve it to this stub (see the alias in vitest.config.ts). Only the parts
+// resolve it to this stub (see the alias in vitest.config.mts). Only the parts
 // used by the code under test are implemented; `instanceof` checks work
 // because the code under test resolves `vscode` to this same module.
 
