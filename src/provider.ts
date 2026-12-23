@@ -22,7 +22,8 @@ export async function initializeProvider(context: vscode.ExtensionContext) {
     let anthropic: Anthropic;
     let availableModels: vscode.LanguageModelChatInformation[];
     try {
-        anthropic = new Anthropic({ apiKey });
+        // don't share request data with other extensions
+        anthropic = new Anthropic({ apiKey, openTelemetry: false });
         availableModels = await fetchAvailableModels(anthropic);
     } catch (error) {
         const updateApiKeyAction = 'Update API Key';
