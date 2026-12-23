@@ -1,6 +1,6 @@
-import { Anthropic } from '@anthropic-ai/sdk';
 import * as vscode from 'vscode';
 
+import type { Anthropic, AnthropicClient } from './client';
 import { convertDataPart } from './content';
 
 export type CountableBlock =
@@ -17,7 +17,7 @@ export const CHARS_PER_TOKEN = 3.5;
 export const EXACT_COUNT_FRACTION = 0.6;
 
 export async function countTokens(
-    anthropic: Anthropic,
+    anthropic: AnthropicClient,
     model: vscode.LanguageModelChatInformation,
     text: string | vscode.LanguageModelChatRequestMessage,
     token: vscode.CancellationToken

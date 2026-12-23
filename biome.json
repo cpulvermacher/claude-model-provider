@@ -26,7 +26,21 @@
         "rules": {
             "recommended": true,
             "style": {
-                "useImportType": "off"
+                "useImportType": "off",
+                "noRestrictedImports": {
+                    "level": "error",
+                    "options": {
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@anthropic-ai/sdk",
+                                    "@anthropic-ai/sdk/**"
+                                ],
+                                "message": "Import from './client' instead, to keep the bundle small."
+                            }
+                        ]
+                    }
+                }
             },
             "suspicious": {
                 "noExplicitAny": "error",
@@ -41,6 +55,18 @@
             "!coverage"
         ]
     },
+    "overrides": [
+        {
+            "includes": ["src/client.ts"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": "off"
+                    }
+                }
+            }
+        }
+    ],
     "javascript": {
         "formatter": {
             "jsxQuoteStyle": "double",

@@ -1,5 +1,6 @@
-import { Anthropic } from '@anthropic-ai/sdk';
 import * as vscode from 'vscode';
+
+import type { Anthropic } from './client';
 
 export function convertDataPart(
     part: vscode.LanguageModelDataPart

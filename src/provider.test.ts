@@ -1,7 +1,7 @@
-import type { Anthropic } from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 
+import type { Anthropic, AnthropicClient } from './client';
 import { ChatModelProvider } from './provider';
 
 const model: vscode.LanguageModelChatInformation = {
@@ -46,7 +46,7 @@ function createProvider(message: Partial<Anthropic.Message>, texts: string[]) {
     };
     const anthropic = {
         messages: { stream: streamSpy.mockReturnValue(stream) },
-    } as unknown as Anthropic;
+    } as unknown as AnthropicClient;
     return new ChatModelProvider(anthropic, [model]);
 }
 

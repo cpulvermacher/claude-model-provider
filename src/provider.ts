@@ -1,6 +1,6 @@
-import { Anthropic } from '@anthropic-ai/sdk';
 import * as vscode from 'vscode';
 
+import { type Anthropic, AnthropicClient, APIUserAbortError } from './client';
 import { convertDataPart } from './content';
 import { getApiKey, promptAndStoreApiKey, updateApiKey } from './secrets';
 import { countTokens } from './tokenCount';
@@ -19,11 +19,11 @@ export async function initializeProvider(context: vscode.ExtensionContext) {
         apiKey = await promptAndStoreApiKey(context);
     }
 
-    let anthropic: Anthropic;
+    let anthropic: AnthropicClient;
     let availableModels: vscode.LanguageModelChatInformation[];
     try {
         // don't share request data with other extensions
-        anthropic = new Anthropic({ apiKey, openTelemetry: false });
+        anthropic = new AnthropicClient({ apiKey, openTelemetry: false });
         availableModels = await fetchAvailableModels(anthropic);
     } catch (error) {
         const updateApiKeyAction = 'Update API Key';
@@ -44,7 +44,7 @@ export async function initializeProvider(context: vscode.ExtensionContext) {
     return new ChatModelProvider(anthropic, availableModels);
 }
 
-async function fetchAvailableModels(anthropic: Anthropic) {
+async function fetchAvailableModels(anthropic: AnthropicClient) {
     try {
         const modelsResponse = await anthropic.models.list();
 
@@ -80,7 +80,7 @@ async function fetchAvailableModels(anthropic: Anthropic) {
 
 export class ChatModelProvider implements vscode.LanguageModelChatProvider {
     constructor(
-        private anthropic: Anthropic,
+        private anthropic: AnthropicClient,
         private availableModels: vscode.LanguageModelChatInformation[] = []
     ) {}
 
@@ -120,7 +120,7 @@ export class ChatModelProvider implements vscode.LanguageModelChatProvider {
             // rejects on error or abort, so the response can never hang.
             finalMessage = await stream.finalMessage();
         } catch (error) {
-            if (error instanceof Anthropic.APIUserAbortError) {
+            if (error instanceof APIUserAbortError) {
                 return;
             }
             throw error;

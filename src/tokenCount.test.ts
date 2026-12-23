@@ -1,7 +1,7 @@
-import { Anthropic } from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 
+import type { Anthropic, AnthropicClient } from './client';
 import {
     CHARS_PER_TOKEN,
     countTokens,
@@ -24,13 +24,13 @@ const model: vscode.LanguageModelChatInformation = {
 };
 
 let apiCountTokens: ReturnType<typeof vi.fn>;
-let anthropic: Anthropic;
+let anthropic: AnthropicClient;
 
 beforeEach(() => {
     apiCountTokens = vi.fn().mockResolvedValue({ input_tokens: 42 });
     anthropic = {
         messages: { countTokens: apiCountTokens },
-    } as unknown as Anthropic;
+    } as unknown as AnthropicClient;
 });
 
 function createToken() {
