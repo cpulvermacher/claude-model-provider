@@ -44,15 +44,22 @@ export async function initializeProvider(context: vscode.ExtensionContext) {
     return new ChatModelProvider(anthropic, availableModels);
 }
 
-async function fetchAvailableModels(anthropic: AnthropicClient) {
+export async function fetchAvailableModels(anthropic: AnthropicClient) {
     try {
-        const modelsResponse = await anthropic.models.list();
+        // the API returns models in pages, the loop fetches all of them
+        const models: Anthropic.ModelInfo[] = [];
+        for await (const model of anthropic.models.list()) {
+            models.push(model);
+        }
 
-        return modelsResponse.data.map((model: Anthropic.ModelInfo) => {
-            // Extract version from model ID (e.g., "claude-sonnet-4-5-20250929" -> "4.5")
-            const versionMatch = model.id.match(/claude-\w+-(\d+)-(\d+)/);
+        return models.map((model) => {
+            // Extract version from model ID, ignoring the date (e.g.,
+            // "claude-sonnet-4-5-20250929" -> "4.5", "claude-opus-5" -> "5")
+            const versionMatch = model.id.match(
+                /^claude-[a-z]+-(\d+)(?:-(\d{1,2}))?(?!\d)/
+            );
             const version = versionMatch
-                ? `${versionMatch[1]}.${versionMatch[2]}`
+                ? versionMatch.slice(1).filter(Boolean).join('.')
                 : '1.0';
 
             const maxOutputTokens = model.max_tokens ?? 64000;

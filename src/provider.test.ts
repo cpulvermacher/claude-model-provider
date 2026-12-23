@@ -52,12 +52,13 @@ function createProvider(message: Partial<Anthropic.Message>, texts: string[]) {
 
 function respond(
     provider: ChatModelProvider,
-    options: Partial<vscode.ProvideLanguageModelChatResponseOptions> = {}
+    options: Partial<vscode.ProvideLanguageModelChatResponseOptions> = {},
+    requestMessages = messages
 ) {
     const progress = { report: vi.fn() };
     const response = provider.provideLanguageModelChatResponse(
         model,
-        messages,
+        requestMessages,
         options as vscode.ProvideLanguageModelChatResponseOptions,
         progress,
         token
@@ -152,5 +153,172 @@ describe('provideLanguageModelChatResponse', () => {
         const params = streamSpy.mock.lastCall?.[0];
         expect(params.tool_choice).toEqual({ type: 'auto' });
         expect(params.system).toEqual(system);
+    });
+
+    it('reports tool calls', async () => {
+        const provider = createProvider(
+            {
+                stop_reason: 'tool_use',
+                content: [
+                    {
+                        type: 'tool_use',
+                        id: 'call-1',
+                        name: 'search',
+                        input: { query: 'cats' },
+                        caller: { type: 'direct' },
+                    },
+                ],
+            },
+            []
+        );
+        const { response, progress } = respond(provider);
+
+        await response;
+        expect(progress.report.mock.calls).toEqual([
+            [
+                new vscode.LanguageModelToolCallPart('call-1', 'search', {
+                    query: 'cats',
+                }),
+            ],
+        ]);
+    });
+});
+
+describe('message conversion', () => {
+    const { User, Assistant } = vscode.LanguageModelChatMessageRole;
+    const text = (value: string) => new vscode.LanguageModelTextPart(value);
+
+    /** returns the messages sent to the API, or undefined if none were */
+    async function convert(
+        ...input: [vscode.LanguageModelChatMessageRole, unknown[]][]
+    ): Promise<Anthropic.MessageParam[] | undefined> {
+        streamSpy.mockClear();
+        const provider = createProvider(
+            { stop_reason: 'end_turn', content: [] },
+            []
+        );
+        const requestMessages = input.map(([role, content]) => ({
+            role,
+            content,
+            name: undefined,
+        })) as unknown as vscode.LanguageModelChatRequestMessage[];
+        await respond(provider, {}, requestMessages).response;
+        return streamSpy.mock.lastCall?.[0].messages;
+    }
+
+    it('merges consecutive messages with the same role', async () => {
+        expect(
+            await convert(
+                [User, [text('a')]],
+                [User, [text('b')]],
+                [Assistant, [text('c')]],
+                [User, [text('d')]]
+            )
+        ).toEqual([
+            {
+                role: 'user',
+                content: [
+                    { type: 'text', text: 'a' },
+                    { type: 'text', text: 'b' },
+                ],
+            },
+            { role: 'assistant', content: [{ type: 'text', text: 'c' }] },
+            { role: 'user', content: [{ type: 'text', text: 'd' }] },
+        ]);
+    });
+
+    it('drops empty messages and merges the ones around them', async () => {
+        const result = await convert(
+            [User, [text('a')]],
+            [Assistant, [text('')]],
+            [User, [text('b')]]
+        );
+        expect(result).toHaveLength(1);
+        expect(result?.[0].content).toHaveLength(2);
+    });
+
+    it('sends no request if all messages are empty', async () => {
+        expect(await convert([User, [text('')]], [User, []])).toBeUndefined();
+        expect(streamSpy).not.toHaveBeenCalled();
+    });
+
+    it('converts tool calls and their results', async () => {
+        expect(
+            await convert(
+                [
+                    Assistant,
+                    [
+                        new vscode.LanguageModelToolCallPart('1', 'search', {
+                            query: 'cats',
+                        }),
+                    ],
+                ],
+                [
+                    User,
+                    [new vscode.LanguageModelToolResultPart('1', [text('ok')])],
+                ]
+            )
+        ).toEqual([
+            {
+                role: 'assistant',
+                content: [
+                    {
+                        type: 'tool_use',
+                        id: '1',
+                        name: 'search',
+                        input: { query: 'cats' },
+                    },
+                ],
+            },
+            {
+                role: 'user',
+                content: [
+                    {
+                        type: 'tool_result',
+                        tool_use_id: '1',
+                        content: [{ type: 'text', text: 'ok' }],
+                    },
+                ],
+            },
+        ]);
+    });
+
+    it('never sends empty tool result content', async () => {
+        const result = await convert([
+            User,
+            [new vscode.LanguageModelToolResultPart('1', [])],
+        ]);
+        expect(result?.[0].content).toEqual([
+            {
+                type: 'tool_result',
+                tool_use_id: '1',
+                content: [{ type: 'text', text: '' }],
+            },
+        ]);
+    });
+
+    it('converts images, also in tool results, and drops other data', async () => {
+        const image = vscode.LanguageModelDataPart.image(
+            new Uint8Array([1, 2, 3]),
+            'image/png'
+        );
+        const other = vscode.LanguageModelDataPart.text('x', 'text/plain');
+        const imageBlock = {
+            type: 'image',
+            source: { type: 'base64', media_type: 'image/png', data: 'AQID' },
+        };
+
+        const result = await convert([
+            User,
+            [
+                new vscode.LanguageModelToolResultPart('1', [image, other]),
+                image,
+                other,
+            ],
+        ]);
+        expect(result?.[0].content).toEqual([
+            { type: 'tool_result', tool_use_id: '1', content: [imageBlock] },
+            imageBlock,
+        ]);
     });
 });
