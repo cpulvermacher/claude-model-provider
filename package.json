@@ -63,7 +63,7 @@
         "watch": "tsc -watch -p ./"
     },
     "dependencies": {
-        "@anthropic-ai/sdk": "^0.131.0"
+        "@anthropic-ai/sdk": "^1.23.0"
     },
     "devDependencies": {
         "@biomejs/biome": "2.4.16",
