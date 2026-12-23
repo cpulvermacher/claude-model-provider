@@ -13,7 +13,7 @@ This extension allows using Claude models from other extensions like [LGTM](http
 
 ## Models
 
-Models are fetched from the Anthropic API, so newer models such as Claude Opus 4.8 and Sonnet 5 are available automatically, without an extension update.
+Models are fetched from the Anthropic API, so newer models such as Claude Opus 5.6 and Sonnet 5.6 are available automatically, without an extension update.
 
 ## Use in Chat
 
@@ -33,7 +33,7 @@ import * as vscode from 'vscode';
 const [model] = await vscode.lm.selectChatModels({
     vendor: 'claude-model-provider', // omit to allow any provider
     // family: 'claude',
-    // id: 'claude-sonnet-4-5-20250929',
+    // id: 'claude-sonnet-5-5',
 });
 if (!model) {
     return; // extension not installed, or no models available
