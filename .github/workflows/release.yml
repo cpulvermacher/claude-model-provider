@@ -1,6 +1,7 @@
 name: Release
 permissions:
   contents: write
+  id-token: write
 
 on:
   push:
@@ -10,6 +11,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: marketplace
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,6 +29,5 @@ jobs:
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: >-
           bash .github/workflows/release.sh ${GITHUB_REF_NAME}
