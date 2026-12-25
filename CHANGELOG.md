@@ -1,5 +1,8 @@
 # Change Log
 
+## [0.7.0]
+- Update Anthropic API SDK to 1.24.0, otherwise the same as 0.6.5.
+
 ## [0.6.5] (pre-release)
 - Update Anthropic API SDK to 1.23.0:
   - API errors now show a readable message instead of raw JSON.
